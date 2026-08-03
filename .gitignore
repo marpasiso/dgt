@@ -1,0 +1,62 @@
+# Dependências
+node_modules/
+
+# Build e cobertura
+dist/
+build/
+coverage/
+
+# Variáveis locais e credenciais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+
+# Bancos e dados locais
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+
+# Logs e temporários
+*.log
+.tmp-*.log
+tmp/
+temp/
+.cache/
+
+# Uploads, backups e arquivos locais
+uploads/
+upload/
+backups/
+backup/
+*.bak
+*.backup
+*.zip
+*.7z
+
+# PM2/local runtime
+ecosystem.config.js
+ecosystem.config.cjs
+pm2*.json
+
+# IDE, sistema operacional e ferramentas locais
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+.codex/
+.agents/
+
+# Referências e arquivos auxiliares fora do produto
+docs/references/
+docs/referencias/
+Data Mapping 4.0.xlsm

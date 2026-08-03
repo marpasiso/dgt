@@ -1,0 +1,54 @@
+ALTER TABLE companies
+  ADD COLUMN status_operacional VARCHAR(100) NOT NULL DEFAULT '',
+  ADD COLUMN tipo_pessoa VARCHAR(100) NOT NULL DEFAULT '',
+  ADD COLUMN modelo VARCHAR(100) NOT NULL DEFAULT '',
+  ADD COLUMN nome_fantasia VARCHAR(255) NOT NULL DEFAULT '',
+  ADD COLUMN enquadramento_lgpd VARCHAR(100) NOT NULL DEFAULT '',
+  ADD COLUMN cep VARCHAR(20) NOT NULL DEFAULT '',
+  ADD COLUMN bairro VARCHAR(255) NOT NULL DEFAULT '',
+  ADD COLUMN logradouro VARCHAR(255) NOT NULL DEFAULT '',
+  ADD COLUMN numero VARCHAR(50) NOT NULL DEFAULT '',
+  ADD COLUMN cidade VARCHAR(255) NOT NULL DEFAULT '',
+  ADD COLUMN uf VARCHAR(2) NOT NULL DEFAULT '',
+  ADD COLUMN telefone_comercial VARCHAR(50) NOT NULL DEFAULT '',
+  ADD COLUMN celular_whats VARCHAR(50) NOT NULL DEFAULT '',
+  ADD COLUMN email_operacional VARCHAR(320) NOT NULL DEFAULT '',
+  ADD COLUMN gestor_responsavel VARCHAR(255) NOT NULL DEFAULT '',
+  ADD COLUMN email_login VARCHAR(320) NOT NULL DEFAULT '',
+  ADD COLUMN fone_celular_master VARCHAR(50) NOT NULL DEFAULT '';
+
+ALTER TABLE catalog_data
+  ADD COLUMN grupo VARCHAR(255) NOT NULL DEFAULT '',
+  ADD COLUMN exemplos TEXT NOT NULL;
+
+CREATE TABLE IF NOT EXISTS custom_legal_bases (
+  id VARCHAR(64) NOT NULL,
+  tenant_id VARCHAR(64) NOT NULL,
+  tipo_dado VARCHAR(100) NOT NULL,
+  nome VARCHAR(255) NOT NULL,
+  artigo VARCHAR(50) NOT NULL DEFAULT '',
+  inciso VARCHAR(50) NOT NULL DEFAULT '',
+  paragrafo VARCHAR(50) NOT NULL DEFAULT '',
+  alinea VARCHAR(50) NOT NULL DEFAULT '',
+  texto TEXT NOT NULL,
+
+  PRIMARY KEY (tenant_id, id),
+  KEY idx_custom_legal_bases_tenant (tenant_id),
+
+  CONSTRAINT fk_custom_legal_bases_tenant
+    FOREIGN KEY (tenant_id)
+    REFERENCES tenants (id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS agent_types (
+  tenant_id VARCHAR(64) NOT NULL,
+  nome VARCHAR(100) NOT NULL,
+
+  PRIMARY KEY (tenant_id, nome),
+
+  CONSTRAINT fk_agent_types_tenant
+    FOREIGN KEY (tenant_id)
+    REFERENCES tenants (id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
