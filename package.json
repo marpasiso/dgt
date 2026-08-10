@@ -4,6 +4,7 @@
     "dev": "vite",
     "server": "node server/server.js",
     "db:migrate": "node server/migrate.js",
+    "db:reset": "node server/reset-database.js",
     "test": "node --test",
     "build": "vite build",
     "preview": "vite preview"
