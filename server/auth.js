@@ -12,22 +12,35 @@ const DUMMY_HASH =
 export function cookieHeader(
   token,
   maxAgeSeconds,
+  options = {},
 ) {
+  const secure =
+    shouldUseSecureCookie(
+      options,
+    );
+
   return [
     `${COOKIE_NAME}=${token}`,
     "HttpOnly",
-    "Secure",
+    ...(secure ? ["Secure"] : []),
     "SameSite=Lax",
     "Path=/",
     `Max-Age=${maxAgeSeconds}`,
   ].join("; ");
 }
 
-export function clearCookieHeader() {
+export function clearCookieHeader(
+  options = {},
+) {
+  const secure =
+    shouldUseSecureCookie(
+      options,
+    );
+
   return [
     `${COOKIE_NAME}=`,
     "HttpOnly",
-    "Secure",
+    ...(secure ? ["Secure"] : []),
     "SameSite=Lax",
     "Path=/",
     "Max-Age=0",
@@ -281,6 +294,19 @@ function publicUser(
     email: user.email,
     role: user.role,
   };
+}
+
+function shouldUseSecureCookie(
+  options,
+) {
+  if (
+    typeof options.secure ===
+    "boolean"
+  ) {
+    return options.secure;
+  }
+
+  return true;
 }
 
 function formatMySqlDateTime(
