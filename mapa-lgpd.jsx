@@ -1079,10 +1079,10 @@ function ProcessosListView({ company, catalogo, onOpen, onNew, onDelete }) {
                 <Badge tone={comp === 100 ? "teal" : "gold"}>{comp}% completo</Badge>
               </div>
               <div className="proc-row-actions" onClick={(e) => e.stopPropagation()}>
-                <button className="icon-btn" onClick={() => onOpen(p.id)}><Pencil size={14} /></button>
+                <button className="icon-btn" aria-label={`Editar processo ${p.nome}`} onClick={() => onOpen(p.id)}><Pencil size={14} /></button>
                 {confirmDel === p.id
                   ? <ConfirmBar onConfirm={() => { onDelete(p.id); setConfirmDel(null); }} onCancel={() => setConfirmDel(null)} />
-                  : <button className="icon-btn danger" onClick={() => setConfirmDel(p.id)}><Trash2 size={14} /></button>}
+                  : <button className="icon-btn danger" aria-label={`Excluir processo ${p.nome}`} onClick={() => setConfirmDel(p.id)}><Trash2 size={14} /></button>}
               </div>
             </div>
           );
@@ -2082,12 +2082,22 @@ export default function App() {
   const company = data.companies.find((c) => c.id === companyId) || null;
   const tiposAgente = uniqueTipoAgenteOptions(data.tiposAgente?.length ? data.tiposAgente : TIPOS_AGENTE);
   const basesLegaisCustom = data.basesLegaisCustom || [];
+  const resetScrollTop = () => {
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      document.querySelector(".main-area")?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    });
+  };
+  const goTab = (nextTab) => {
+    setTab(nextTab);
+    resetScrollTop();
+  };
 
   const updateCompany = (updated) => setData((d) => ({ ...d, companies: d.companies.map((c) => c.id === updated.id ? updated : c) }));
   const addCompany = (fields) => {
     const nc = { id: uid("c"), ...COMPANY_EXTENSION_DEFAULTS, ...fields, encarregados: [], agentes: [], processos: [] };
     setData((d) => ({ ...d, companies: [...d.companies, nc] }));
-    setCompanyId(nc.id); setTab("cadastro"); setShowCompanyModal(false);
+    setCompanyId(nc.id); goTab("cadastro"); setShowCompanyModal(false);
     setToast("Cliente cadastrado.");
   };
 
@@ -2157,17 +2167,17 @@ export default function App() {
 
   const goCompany = (id) => {
     setCompanyId(id);
-    setTab(id ? "overview" : "dashboard");
+    goTab(id ? "overview" : "dashboard");
     setProcessId(null);
   };
 
-  const openProcess = (id) => { setProcessId(id); setTab("processo"); };
-  const newProcess = () => { setProcessId(null); setTab("processo"); };
+  const openProcess = (id) => { setProcessId(id); goTab("processo"); };
+  const newProcess = () => { setProcessId(null); goTab("processo"); };
   const saveProcess = (draft) => {
     const exists = company.processos.some((p) => p.id === draft.id);
     const processos = exists ? company.processos.map((p) => p.id === draft.id ? draft : p) : [...company.processos, { ...draft, dataRevisao: todayISO() }];
     updateCompany({ ...company, processos });
-    setTab("processos"); setProcessId(null);
+    goTab("processos"); setProcessId(null);
     setToast("Processo salvo.");
   };
   const deleteProcess = (id) => {
@@ -2203,7 +2213,7 @@ export default function App() {
               .then((saved) => {
                 setData(saved);
                 setCompanyId(null);
-                setTab("dashboard");
+                goTab("dashboard");
                 setImportErrors([]);
                 setToast("Backup importado.");
               })
@@ -2215,7 +2225,7 @@ export default function App() {
           }
           setData(result.data);
           setCompanyId(null);
-          setTab("dashboard");
+          goTab("dashboard");
           setImportErrors([]);
           setToast("Backup importado.");
         } else {
@@ -2241,9 +2251,9 @@ export default function App() {
         activeId={companyId}
         onSelect={goCompany}
         onAddCompany={() => { setEditingCompany(null); setShowCompanyModal(true); }}
-        onOpenCatalogo={() => { setCompanyId(null); setTab("catalogo"); setProcessId(null); }}
-        onOpenReferencias={() => { setCompanyId(null); setTab("referencias"); setProcessId(null); }}
-        onOpenTiposAgente={() => { setCompanyId(null); setTab("tiposAgente"); setProcessId(null); }}
+        onOpenCatalogo={() => { setCompanyId(null); goTab("catalogo"); setProcessId(null); }}
+        onOpenReferencias={() => { setCompanyId(null); goTab("referencias"); setProcessId(null); }}
+        onOpenTiposAgente={() => { setCompanyId(null); goTab("tiposAgente"); setProcessId(null); }}
         onLogout={logout}
         view={company ? tab : tab}
       />
@@ -2280,9 +2290,9 @@ export default function App() {
         {company && (
           <>
             <div className="tab-strip no-print">
-              <button className={tab === "overview" ? "active" : ""} onClick={() => setTab("overview")}>Visão geral</button>
-              <button className={tab === "cadastro" ? "active" : ""} onClick={() => setTab("cadastro")}>Cadastro</button>
-              <button className={(tab === "processos" || tab === "processo") ? "active" : ""} onClick={() => setTab("processos")}>Processos</button>
+              <button className={tab === "overview" ? "active" : ""} onClick={() => goTab("overview")}>Visão geral</button>
+              <button className={tab === "cadastro" ? "active" : ""} onClick={() => goTab("cadastro")}>Cadastro</button>
+              <button className={(tab === "processos" || tab === "processo") ? "active" : ""} onClick={() => goTab("processos")}>Processos</button>
               <div className="tab-strip-spacer" />
               <button className="tab-tool" onClick={exportJSON}><Download size={13} /> Exportar</button>
               <button className="tab-tool" onClick={() => fileInputRef.current?.click()}><Upload size={13} /> Importar</button>
@@ -2333,7 +2343,7 @@ export default function App() {
             {tab === "processo" && !activeProcess && processId === null && (
               <ProcessoForm
                 company={company} processo={null}
-                onSave={saveProcess} onCancel={() => setTab("processos")}
+                onSave={saveProcess} onCancel={() => goTab("processos")}
                 catalogo={data.catalogoDados} onAddCatalogo={addCatalogoItem}
                 tiposAgente={tiposAgente} basesLegaisCustom={basesLegaisCustom}
               />
@@ -2341,7 +2351,7 @@ export default function App() {
             {tab === "processo" && activeProcess && (
               <ProcessoForm
                 company={company} processo={activeProcess}
-                onSave={saveProcess} onCancel={() => setTab("processos")}
+                onSave={saveProcess} onCancel={() => goTab("processos")}
                 catalogo={data.catalogoDados} onAddCatalogo={addCatalogoItem}
                 tiposAgente={tiposAgente} basesLegaisCustom={basesLegaisCustom}
               />
@@ -2420,7 +2430,7 @@ function Style() {
       }
       * { box-sizing: border-box; }
       .app-shell {
-        display: flex; min-height: 100vh; background: var(--paper);
+        display: flex; min-height: 100vh; width:100%; overflow-x:hidden; background: var(--paper);
         font-family: var(--sans); color: var(--text);
         background-image: radial-gradient(circle, #00000008 1px, transparent 1px);
         background-size: 22px 22px;
@@ -2473,7 +2483,7 @@ function Style() {
       .company-tab.active { background: var(--accent); color: #fff; }
       .company-tab .tab-index { width:20px; height:20px; border-radius:5px; background:#ffffff1a; display:flex; align-items:center; justify-content:center; font-size:10.5px; flex-shrink:0; font-family: var(--serif); }
       .company-tab.active .tab-index { background: #ffffff2a; }
-      .tab-name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .tab-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .tab-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
       .tab-dot.ok { background: var(--gold); }
       .tab-dot.empty { background: #ffffff30; }
@@ -2489,14 +2499,14 @@ function Style() {
 
       /* Main area */
       .main-area { flex:1; min-width:0; padding: 26px 40px 60px; }
-      .tab-strip { display:flex; align-items:center; gap:4px; border-bottom:1px solid var(--line); margin-bottom: 24px; }
+      .tab-strip { display:flex; align-items:center; gap:4px; min-width:0; border-bottom:1px solid var(--line); margin-bottom: 24px; }
       .tab-strip button { background:none; border:none; padding:10px 14px; font-size:13.5px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; font-family: var(--sans); }
       .tab-strip button.active { color: var(--ink); border-bottom-color: var(--accent); font-weight:600; }
       .tab-strip-spacer { flex:1; }
       .tab-tool { display:flex; align-items:center; gap:5px; color: var(--muted); font-size:12px; }
       .tab-tool:hover { color: var(--ink); }
 
-      .view { max-width: 980px; }
+      .view { max-width: 980px; width:100%; min-width:0; }
       .view-head { display:flex; align-items:flex-start; justify-content:space-between; gap: 16px; margin-bottom: 22px; }
       .view-head h1 { margin:0 0 3px; font-size: 25px; }
       .view-head p { margin:0; }
@@ -2506,7 +2516,7 @@ function Style() {
       .section-title { font-size:17px; margin: 30px 0 12px; }
 
       /* Stat grid */
-      .stat-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; margin-bottom: 6px; }
+      .stat-grid { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom: 6px; }
       .stat-card { background: var(--paper-2); border:1px solid var(--line); border-radius: 10px; padding: 16px; position:relative; }
       .stat-card.accent { border-color: #d8b9b6; background: var(--danger-soft); }
       .stat-icon { color: var(--accent); margin-bottom: 8px; }
@@ -2582,7 +2592,7 @@ function Style() {
       @media (max-width: 760px) { .grid-2, .grid-3, .grid-4, .legal-form-grid, .choice-card-grid { grid-template-columns: 1fr; gap:0; } }
 
       .table-like { display:flex; flex-direction:column; gap:8px; }
-      .row-card { border:1px solid var(--line); border-radius:9px; padding:12px; position:relative; background:#fff; }
+      .row-card { border:1px solid var(--line); border-radius:9px; padding:12px; position:relative; min-width:0; background:#fff; }
       .row-card-actions { position:absolute; top:8px; right:8px; }
 
       /* Buttons */
@@ -2610,18 +2620,18 @@ function Style() {
 
       /* Search */
       .search-bar { display:flex; align-items:center; gap:8px; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 12px; margin-bottom:16px; color: var(--muted); }
-      .search-bar input { border:none; outline:none; font-size:13.5px; flex:1; font-family: var(--sans); background:transparent; }
+      .search-bar input { border:none; outline:none; font-size:13.5px; flex:1; min-width:0; font-family: var(--sans); background:transparent; }
       .search-bar.small { padding:6px 10px; margin-bottom:10px; }
 
       /* Process list */
       .proc-list { display:flex; flex-direction:column; gap:8px; }
-      .proc-row { display:flex; align-items:center; gap:14px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; cursor:pointer; }
+      .proc-row { display:flex; align-items:center; gap:14px; min-width:0; background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; cursor:pointer; }
       .proc-row:hover { border-color: var(--accent); }
       .proc-row-code { color: var(--muted); font-size:12px; width:34px; }
       .proc-row-main { flex:1; min-width:0; }
-      .proc-row-name { font-size:15px; }
-      .proc-row-meta { font-size:11.5px; color: var(--muted); margin-top:2px; }
-      .proc-row-badges { display:flex; gap:6px; flex-shrink:0; }
+      .proc-row-name { font-size:15px; overflow-wrap:anywhere; }
+      .proc-row-meta { font-size:11.5px; color: var(--muted); margin-top:2px; overflow-wrap:anywhere; }
+      .proc-row-badges { display:flex; gap:6px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; }
       .proc-row-actions { display:flex; align-items:center; gap:2px; flex-shrink:0; }
 
       /* Accordion */
@@ -2679,9 +2689,9 @@ function Style() {
       .report-tag-list { display:flex; flex-wrap:wrap; gap:6px; }
       .report-tag { font-size:11.5px; background: var(--accent-soft); color: var(--accent); padding:4px 10px; border-radius:99px; }
       .report-tag.sensitive { background: var(--danger-soft); color: var(--danger); }
-      .report-table { width:100%; border-collapse:collapse; font-size:12.5px; }
+      .report-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:12.5px; }
       .report-table th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line); padding:6px 8px; }
-      .report-table td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; }
+      .report-table td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
 
       /* Catalog modal table */
       .catalog-list, .record-list { display:flex; flex-direction:column; gap:8px; }
@@ -2721,20 +2731,110 @@ function Style() {
       .modal-close { flex-shrink:0; }
       .modal-body { padding: 26px 28px; overflow-y:auto; flex:1 1 auto; min-height:0; scroll-padding-bottom: 88px; }
       .modal-body > .form-footer:last-child { position:sticky; bottom:0; margin: 24px -28px 0; padding:18px 28px; background:#fff; }
+      @media (max-width: 900px) {
+        .app-shell { flex-direction:column; }
+        .sidebar { width:100%; height:auto; position:static; overflow:visible; padding:12px 14px; }
+        .brand { padding:0 4px 10px; margin-bottom:8px; }
+        .sidebar-section-label { margin:8px 6px 5px; }
+        .company-tabs, .side-links { flex-direction:row; flex-wrap:wrap; }
+        .company-tab, .side-link { flex:1 1 180px; min-width:0; min-height:34px; padding:7px 8px; }
+        .sidebar-foot { margin-top:8px; flex-wrap:wrap; padding-top:8px; }
+        .main-area { padding:24px 28px 52px; }
+        .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .modal-wide { width: calc(100vw - 48px); }
+      }
+      @media (max-width: 768px) {
+        .main-area { padding:22px 18px 44px; }
+        .tab-strip { flex-wrap:wrap; gap:0 4px; }
+        .tab-strip button { flex:1 1 auto; min-width:0; padding:10px 9px; }
+        .tab-strip-spacer { display:none; }
+        .tab-tool { flex:1 1 130px; justify-content:center; }
+        .view-head { flex-direction:column; align-items:stretch; gap:12px; }
+        .head-actions { width:100%; justify-content:flex-start; }
+        .head-actions .btn { flex:1 1 auto; }
+        .company-grid { grid-template-columns: minmax(0, 1fr); }
+        .panel { padding:16px; }
+        .form-footer { flex-wrap:wrap; }
+        .modal-body { padding-bottom:28px; scroll-padding-bottom:152px; }
+        .modal-body > .form-footer:last-child { position:static; bottom:auto; }
+        .proc-row-actions .icon-btn { min-width:40px; min-height:40px; align-items:center; justify-content:center; }
+        .report-sheet { padding:24px 20px; }
+        .report-stamp { position:static; width:max-content; max-width:100%; margin-bottom:14px; }
+        .report-title-row { flex-direction:column; align-items:flex-start; gap:10px; }
+        .report-dates { flex-wrap:wrap; gap:8px 16px; text-align:left; }
+        .report-grid { grid-template-columns:1fr; gap:12px; }
+      }
       @media (max-width: 640px) {
         .modal-backdrop { padding: 12px; align-items:flex-start; }
         .modal { width:100%; max-height: calc(100vh - 24px); border-radius:18px; }
         .modal-head { padding:18px 18px; }
         .modal-mark { width:36px; height:36px; border-radius:10px; }
         .modal-head h3 { font-size:17px; }
-        .modal-body { padding:20px 18px; scroll-padding-bottom: 112px; }
-        .modal-body > .form-footer:last-child { margin: 20px -18px 0; padding:14px 18px; flex-direction:column-reverse; }
+        .modal-body { padding:20px 18px 28px; scroll-padding-bottom: 152px; }
+        .modal-body > .form-footer:last-child { position:static; bottom:auto; margin: 20px -18px 0; padding:14px 18px; flex-direction:column-reverse; }
+        .sidebar { padding:10px 12px; }
+        .brand { align-items:center; padding-bottom:8px; margin-bottom:6px; }
+        .brand-mark { width:30px; height:30px; border-radius:7px; }
+        .brand-sub, .sidebar-section-label { display:none; }
+        .company-tabs, .side-links { flex-wrap:nowrap; overflow-x:auto; gap:4px; padding-bottom:4px; scrollbar-width:thin; }
+        .company-tabs { margin-bottom:6px; }
+        .company-tab, .side-link { flex:0 0 auto; max-width:172px; min-height:36px; }
+        .sidebar-foot { margin-top:4px; padding:4px 2px 0; }
+        .sidebar-foot div { font-size:10px; }
+        .main-area { padding:18px 14px 36px; }
+        .tab-strip button { flex:1 1 42%; }
+        .stat-grid { grid-template-columns:1fr; }
+        .company-card-stats { flex-wrap:wrap; }
+        .panel { padding:14px; border-radius:10px; }
+        .panel-head-row { flex-direction:column; align-items:flex-start; gap:8px; }
+        .accordion-head { flex-wrap:wrap; align-items:flex-start; }
+        .accordion-sub { width:100%; margin-left:0; padding-right:0; }
+        .row-card-actions { position:static; display:flex; justify-content:flex-end; margin-top:8px; }
+        .proc-row { flex-wrap:wrap; align-items:flex-start; gap:8px 10px; padding:12px; }
+        .proc-row-code { width:auto; flex:0 0 auto; }
+        .proc-row-main { flex:1 1 calc(100% - 52px); }
+        .proc-row-badges { width:100%; justify-content:flex-start; }
+        .proc-row-actions { margin-left:auto; gap:4px; }
+        .proc-row-actions .icon-btn { min-width:40px; min-height:40px; align-items:center; justify-content:center; }
+        .form-footer { flex-direction:column-reverse; align-items:stretch; }
         .form-footer .btn { width:100%; min-width:0; }
+        .btn { white-space:normal; text-align:center; }
+        .confirm-bar { flex-wrap:wrap; justify-content:flex-end; gap:6px; white-space:normal; }
+        .report-sheet { padding:18px 14px; border-radius:12px; }
+        .report-head-row, .report-dates { flex-direction:column; align-items:flex-start; gap:6px; }
+        .report-table, .report-table thead, .report-table tbody, .report-table tr, .report-table td { display:block; width:100%; }
+        .report-table thead { display:none; }
+        .report-table tr { border:1px solid var(--line); border-radius:9px; padding:8px 10px; margin-bottom:8px; }
+        .report-table td { border-bottom:none; padding:5px 0; }
+        .report-table td::before { display:block; color:var(--muted); font-size:10.5px; font-weight:800; text-transform:uppercase; margin-bottom:2px; }
+        .report-table td:nth-child(1)::before { content:"Destinatário"; }
+        .report-table td:nth-child(2)::before { content:"CNPJ/CPF"; }
+        .report-table td:nth-child(3)::before { content:"Dado sensível?"; }
+        .report-table td:nth-child(4)::before { content:"Base legal"; }
         .dado-add-row, .catalog-add-row, .mini-row, .catalog-row, .catalog-edit-grid { grid-template-columns:1fr; display:grid; }
         .dado-add-row .sel-wrap, .catalog-add-row .sel-wrap { width:100%; }
         .catalog-record, .ref-item-actions, .simple-record, .mini-read-row { flex-direction:column; align-items:stretch; }
         .catalog-record-actions, .record-actions, .inline-edit-actions, .mini-row-actions { width:100%; justify-content:flex-end; }
         .catalog-record-actions .btn, .inline-edit-actions .btn { width:auto; min-width:110px; }
+      }
+      @media (max-width: 420px) {
+        .login-screen { padding:12px; }
+        .login-card { padding:18px; }
+        .sidebar { padding:8px 10px; }
+        .company-tab, .side-link { max-width:160px; min-height:34px; }
+        .sidebar-foot { align-items:center; gap:6px; }
+        .sidebar-foot div { display:none; }
+        .main-area { padding:14px 10px 30px; }
+        .tab-strip button { flex-basis:100%; }
+        .view-head h1 { font-size:22px; }
+        .modal-backdrop { padding:8px; }
+        .modal { max-height: calc(100vh - 16px); border-radius:14px; }
+        .modal-head { padding:14px; gap:10px; }
+        .modal-title-wrap { gap:10px; }
+        .modal-body { padding:16px 14px 24px; scroll-padding-bottom: 144px; }
+        .modal-body > .form-footer:last-child { margin:18px -14px 0; padding:12px 14px; }
+        .report-sheet { padding:14px 10px; }
+        .toast { width:calc(100vw - 24px); text-align:center; }
       }
 
       .toast { position:fixed; bottom: 24px; left:50%; transform:translateX(-50%); background: var(--ink); color:#F6F4EC; padding:10px 18px; border-radius:99px; font-size:13px; z-index:200; box-shadow: 0 6px 20px #00000030; }
