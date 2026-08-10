@@ -3,7 +3,7 @@ import {
   Building2, Users, FileText, Database, ShieldCheck, ChevronDown, ChevronRight,
   Plus, Trash2, Pencil, X, Printer, Search, AlertTriangle, CheckCircle2,
   ScrollText, ArrowLeft, Save, BookOpen, Landmark, Share2, Download, Upload,
-  LayoutGrid, Folder, Info, Fingerprint
+  LayoutGrid, Folder, Info, Fingerprint, Menu
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -649,21 +649,105 @@ function Badge({ children, tone = "neutral" }) {
 }
 
 function Modal({ title, onClose, children, wide, icon: Icon = FileText }) {
+  const backdropRef = useRef(null);
+  const modalRef = useRef(null);
+  const titleId = useMemo(() => uid("modal_title"), []);
+
   useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
+    const previousActive = document.activeElement;
+    const focusableSelector = [
+      "a[href]",
+      "button:not([disabled])",
+      "textarea:not([disabled])",
+      "input:not([disabled])",
+      "select:not([disabled])",
+      "[tabindex]:not([tabindex='-1'])",
+    ].join(",");
+    const getFocusableElements = () => {
+      const modal = modalRef.current;
+      if (!modal) return [];
+      return Array.from(modal.querySelectorAll(focusableSelector))
+        .filter((element) => element.offsetParent !== null || element === document.activeElement);
     };
+    const focusInitialElement = () => {
+      const modal = modalRef.current;
+      if (!modal) return;
+      const preferred = modal.querySelector("[autofocus]");
+      const [firstFocusable] = getFocusableElements();
+      (preferred || firstFocusable || modal).focus();
+    };
+    const backdrop = backdropRef.current;
+    const siblings = backdrop?.parentElement
+      ? Array.from(backdrop.parentElement.children).filter((element) => element !== backdrop)
+      : [];
+    const siblingStates = siblings.map((element) => ({
+      element,
+      ariaHidden: element.getAttribute("aria-hidden"),
+      inert: element.inert,
+    }));
+    siblings.forEach((element) => {
+      element.setAttribute("aria-hidden", "true");
+      element.inert = true;
+    });
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const modal = modalRef.current;
+      if (!modal) return;
+      const focusable = getFocusableElements();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        modal.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!modal.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    requestAnimationFrame(focusInitialElement);
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      siblingStates.forEach(({ element, ariaHidden, inert }) => {
+        if (ariaHidden === null) element.removeAttribute("aria-hidden");
+        else element.setAttribute("aria-hidden", ariaHidden);
+        element.inert = inert;
+      });
+      if (previousActive && typeof previousActive.focus === "function") {
+        previousActive.focus();
+      }
+    };
   }, [onClose]);
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={"modal " + (wide ? "modal-wide" : "")}>
+    <div ref={backdropRef} className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div
+        ref={modalRef}
+        className={"modal " + (wide ? "modal-wide" : "")}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <div className="modal-head">
           <div className="modal-title-wrap">
             <span className="modal-mark"><Icon size={18} /></span>
-            <h3>{title}</h3>
+            <h3 id={titleId}>{title}</h3>
           </div>
           <button className="icon-btn modal-close" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
         </div>
@@ -682,11 +766,15 @@ function ConfirmBar({ onConfirm, onCancel, label = "Remover" }) {
   );
 }
 
-function LoginView({ onLogin, apiMode }) {
+function LoginView({ onLogin, apiMode, message = "" }) {
   const [email, setEmail] = useState("admin@example.invalid");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(message);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    setError(message);
+  }, [message]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -751,9 +839,9 @@ function LoginView({ onLogin, apiMode }) {
 /* Sidebar                                                              */
 /* ------------------------------------------------------------------ */
 
-function Sidebar({ companies, activeId, onSelect, onAddCompany, onOpenCatalogo, onOpenReferencias, onOpenTiposAgente, onLogout, view }) {
+function Sidebar({ companies, activeId, onSelect, onAddCompany, onOpenCatalogo, onOpenReferencias, onOpenTiposAgente, onLogout, view, className = "" }) {
   return (
-    <aside className="sidebar">
+    <aside className={"sidebar " + className}>
       <div className="brand">
         <div className="brand-mark"><Fingerprint size={20} /></div>
         <div>
@@ -1995,8 +2083,10 @@ export default function App() {
   const [editingTipoAgente, setEditingTipoAgente] = useState(null);
   const [showCompanyModal, setShowCompanyModal] = useState(false);
   const [editingCompany, setEditingCompany] = useState(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [importErrors, setImportErrors] = useState([]);
   const [toast, setToast] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
   const fileInputRef = useRef(null);
   const firstSave = useRef(true);
 
@@ -2043,7 +2133,16 @@ export default function App() {
             setData(result.ok ? result.data : seedData());
           } else setData(seedData());
         }
-      } catch {
+      } catch (err) {
+        if (apiMode) {
+          firstSave.current = true;
+          setData(null);
+          setAuthenticated(false);
+          setAuthMessage(err?.status === 401
+            ? "Sua sessão expirou. Entre novamente para carregar os dados do backend."
+            : "Não foi possível carregar os dados do backend. Entre novamente ou verifique a conexão com a API.");
+          return;
+        }
         setData(seedData());
       } finally {
         setLoaded(true);
@@ -2067,12 +2166,30 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [tab, companyId]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setMobileNavOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileNavOpen]);
+
   if (authenticated === null || !loaded) {
     return <div className="loading-screen"><Style />Carregando...</div>;
   }
 
   if (!authenticated) {
-    return <LoginView apiMode={apiMode} onLogin={() => { firstSave.current = true; setData(null); setLoaded(false); setAuthenticated(true); }} />;
+    return <LoginView apiMode={apiMode} message={authMessage} onLogin={() => { firstSave.current = true; setAuthMessage(""); setData(null); setLoaded(false); setAuthenticated(true); }} />;
   }
 
   if (!data) {
@@ -2170,6 +2287,37 @@ export default function App() {
     goTab(id ? "overview" : "dashboard");
     setProcessId(null);
   };
+  const openCompanyModal = () => {
+    setEditingCompany(null);
+    setShowCompanyModal(true);
+  };
+  const closeMobileNavigation = () => setMobileNavOpen(false);
+  const selectFromNavigation = (id) => {
+    goCompany(id);
+    closeMobileNavigation();
+  };
+  const addCompanyFromNavigation = () => {
+    openCompanyModal();
+    closeMobileNavigation();
+  };
+  const openCatalogoFromNavigation = () => {
+    setCompanyId(null);
+    goTab("catalogo");
+    setProcessId(null);
+    closeMobileNavigation();
+  };
+  const openReferenciasFromNavigation = () => {
+    setCompanyId(null);
+    goTab("referencias");
+    setProcessId(null);
+    closeMobileNavigation();
+  };
+  const openTiposAgenteFromNavigation = () => {
+    setCompanyId(null);
+    goTab("tiposAgente");
+    setProcessId(null);
+    closeMobileNavigation();
+  };
 
   const openProcess = (id) => { setProcessId(id); goTab("processo"); };
   const newProcess = () => { setProcessId(null); goTab("processo"); };
@@ -2190,6 +2338,10 @@ export default function App() {
     setData(null);
     setLoaded(true);
     if (apiMode) await apiRequest("/auth/logout", { method: "POST" }).catch(() => {});
+  };
+  const logoutFromNavigation = () => {
+    closeMobileNavigation();
+    logout();
   };
 
   const exportJSON = () => {
@@ -2246,21 +2398,61 @@ export default function App() {
   return (
     <div className="app-shell">
       <Style />
+      <header className="mobile-shell-bar no-print">
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          onClick={() => setMobileNavOpen(true)}
+          aria-label="Abrir menu de navegação"
+          aria-expanded={mobileNavOpen}
+        >
+          <Menu size={20} />
+        </button>
+        <div className="mobile-brand">
+          <div className="mobile-brand-name">DGT</div>
+          <div className="mobile-brand-sub">Registro de Atividades de Tratamento</div>
+        </div>
+      </header>
       <Sidebar
+        className="desktop-sidebar"
         companies={data.companies}
         activeId={companyId}
-        onSelect={goCompany}
-        onAddCompany={() => { setEditingCompany(null); setShowCompanyModal(true); }}
-        onOpenCatalogo={() => { setCompanyId(null); goTab("catalogo"); setProcessId(null); }}
-        onOpenReferencias={() => { setCompanyId(null); goTab("referencias"); setProcessId(null); }}
-        onOpenTiposAgente={() => { setCompanyId(null); goTab("tiposAgente"); setProcessId(null); }}
-        onLogout={logout}
+        onSelect={selectFromNavigation}
+        onAddCompany={addCompanyFromNavigation}
+        onOpenCatalogo={openCatalogoFromNavigation}
+        onOpenReferencias={openReferenciasFromNavigation}
+        onOpenTiposAgente={openTiposAgenteFromNavigation}
+        onLogout={logoutFromNavigation}
         view={company ? tab : tab}
       />
+      {mobileNavOpen && (
+        <div
+          className="mobile-nav-backdrop no-print"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) closeMobileNavigation(); }}
+        >
+          <div className="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Menu de navegação">
+            <button type="button" className="icon-btn mobile-nav-close" onClick={closeMobileNavigation} aria-label="Fechar menu">
+              <X size={18} />
+            </button>
+            <Sidebar
+              className="drawer-sidebar"
+              companies={data.companies}
+              activeId={companyId}
+              onSelect={selectFromNavigation}
+              onAddCompany={addCompanyFromNavigation}
+              onOpenCatalogo={openCatalogoFromNavigation}
+              onOpenReferencias={openReferenciasFromNavigation}
+              onOpenTiposAgente={openTiposAgenteFromNavigation}
+              onLogout={logoutFromNavigation}
+              view={company ? tab : tab}
+            />
+          </div>
+        </div>
+      )}
 
       <main className="main-area">
         {!company && tab === "dashboard" && (
-          <Dashboard data={data} onSelectCompany={goCompany} onAddCompany={() => { setEditingCompany(null); setShowCompanyModal(true); }} />
+          <Dashboard data={data} onSelectCompany={goCompany} onAddCompany={openCompanyModal} />
         )}
         {!company && tab === "catalogo" && (
           <CatalogoListView
@@ -2429,6 +2621,8 @@ function Style() {
         --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
       }
       * { box-sizing: border-box; }
+      html, body, #root { width:100%; min-height:100%; }
+      body { margin:0; overflow-x:hidden; }
       .app-shell {
         display: flex; min-height: 100vh; width:100%; overflow-x:hidden; background: var(--paper);
         font-family: var(--sans); color: var(--text);
@@ -2496,6 +2690,9 @@ function Style() {
       .sidebar-foot div { display:flex; align-items:center; gap:6px; }
       .logout-btn { background:#ad1234; border:1px solid #ffffff18; color:#DCD8C9; border-radius:7px; padding:5px 8px; cursor:pointer; font-size:11px; font-family: var(--sans); }
       .logout-btn:hover { background:#999999; color:#000; }
+
+      /* Mobile navigation */
+      .mobile-shell-bar, .mobile-nav-backdrop { display:none; }
 
       /* Main area */
       .main-area { flex:1; min-width:0; padding: 26px 40px 60px; }
@@ -2737,7 +2934,8 @@ function Style() {
         .brand { padding:0 4px 10px; margin-bottom:8px; }
         .sidebar-section-label { margin:8px 6px 5px; }
         .company-tabs, .side-links { flex-direction:row; flex-wrap:wrap; }
-        .company-tab, .side-link { flex:1 1 180px; min-width:0; min-height:34px; padding:7px 8px; }
+        .company-tab, .side-link { flex:1 1 180px; min-width:0; min-height:44px; padding:10px 9px; }
+        .logout-btn { min-height:44px; padding:8px 12px; }
         .sidebar-foot { margin-top:8px; flex-wrap:wrap; padding-top:8px; }
         .main-area { padding:24px 28px 52px; }
         .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2755,14 +2953,68 @@ function Style() {
         .company-grid { grid-template-columns: minmax(0, 1fr); }
         .panel { padding:16px; }
         .form-footer { flex-wrap:wrap; }
+        .form-footer .btn, .modal-close { min-width:44px; min-height:44px; align-items:center; justify-content:center; }
         .modal-body { padding-bottom:28px; scroll-padding-bottom:152px; }
         .modal-body > .form-footer:last-child { position:static; bottom:auto; }
-        .proc-row-actions .icon-btn { min-width:40px; min-height:40px; align-items:center; justify-content:center; }
+        .proc-row-actions .icon-btn { min-width:44px; min-height:44px; align-items:center; justify-content:center; }
         .report-sheet { padding:24px 20px; }
         .report-stamp { position:static; width:max-content; max-width:100%; margin-bottom:14px; }
         .report-title-row { flex-direction:column; align-items:flex-start; gap:10px; }
         .report-dates { flex-wrap:wrap; gap:8px 16px; text-align:left; }
         .report-grid { grid-template-columns:1fr; gap:12px; }
+      }
+      @media (max-width: 767px) {
+        .app-shell { flex-direction:column; }
+        .desktop-sidebar { display:none; }
+        .mobile-shell-bar {
+          display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:80;
+          min-height:58px; width:100%; padding:7px 14px; background:var(--ink); color:#EDE9DC;
+          border-bottom:1px solid #ffffff1a; box-shadow:0 8px 24px #12203B24;
+        }
+        .mobile-menu-btn {
+          width:44px; height:44px; flex:0 0 44px; display:flex; align-items:center; justify-content:center;
+          border:1px solid #ffffff1a; border-radius:10px; background:#ffffff10; color:#EDE9DC; cursor:pointer;
+        }
+        .mobile-menu-btn:hover { background:#ffffff18; }
+        .mobile-brand { min-width:0; }
+        .mobile-brand-name { font-family:var(--serif); font-size:15.5px; line-height:1.2; }
+        .mobile-brand-sub {
+          color:#B9B4A4; font-size:10.5px; line-height:1.3; margin-top:2px;
+          overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+        }
+        .mobile-nav-backdrop {
+          position:fixed; inset:0; z-index:120; display:flex; align-items:stretch;
+          background:#12203B99; padding:0; overflow:hidden;
+        }
+        .mobile-nav-panel {
+          position:relative; width:min(20rem, calc(100vw - 3rem)); max-width:calc(100vw - 3rem);
+          height:100%; min-width:0; background:var(--ink); box-shadow:18px 0 48px #00000030;
+        }
+        .mobile-nav-panel .sidebar.drawer-sidebar {
+          display:flex; width:100%; max-width:100%; height:100%; position:static;
+          overflow-y:auto; overflow-x:hidden; padding:20px 14px;
+        }
+        .mobile-nav-close {
+          position:absolute; top:12px; right:12px; z-index:2; width:44px; height:44px;
+          align-items:center; justify-content:center; background:#ffffff10; color:#EDE9DC; border:1px solid #ffffff1a;
+        }
+        .mobile-nav-panel .brand { padding-right:48px; }
+        .mobile-nav-panel .brand-sub, .mobile-nav-panel .sidebar-section-label { display:block; }
+        .mobile-nav-panel .company-tabs, .mobile-nav-panel .side-links {
+          flex-direction:column; flex-wrap:nowrap; overflow-x:visible; gap:3px; padding-bottom:0; margin-bottom:0;
+        }
+        .mobile-nav-panel .company-tab, .mobile-nav-panel .side-link {
+          width:100%; max-width:none; min-height:44px; flex:0 0 auto; padding:10px 9px;
+        }
+        .mobile-nav-panel .sidebar-foot { margin-top:auto; padding:12px 8px 2px; }
+        .mobile-nav-panel .logout-btn { min-height:44px; padding:8px 12px; }
+        .main-area, .view, .panel, .report-sheet { max-width:100%; overflow-x:hidden; }
+        .btn, .tab-strip button, .segment-btn, .chip-toggle, .dado-chip, .icon-btn {
+          min-height:44px;
+        }
+        .icon-btn { min-width:44px; align-items:center; justify-content:center; }
+        .ti, .sel { min-height:44px; height:44px; }
+        .chip-toggle, .dado-chip { display:inline-flex; align-items:center; }
       }
       @media (max-width: 640px) {
         .modal-backdrop { padding: 12px; align-items:flex-start; }
@@ -2795,7 +3047,7 @@ function Style() {
         .proc-row-main { flex:1 1 calc(100% - 52px); }
         .proc-row-badges { width:100%; justify-content:flex-start; }
         .proc-row-actions { margin-left:auto; gap:4px; }
-        .proc-row-actions .icon-btn { min-width:40px; min-height:40px; align-items:center; justify-content:center; }
+        .proc-row-actions .icon-btn { min-width:44px; min-height:44px; align-items:center; justify-content:center; }
         .form-footer { flex-direction:column-reverse; align-items:stretch; }
         .form-footer .btn { width:100%; min-width:0; }
         .btn { white-space:normal; text-align:center; }

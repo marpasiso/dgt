@@ -26,7 +26,7 @@ export function loadConfig(env = process.env) {
     sessionTtlHours: Number(merged.SESSION_TTL_HOURS || 12),
 
     allowedOrigin:
-      merged.ALLOWED_ORIGIN || "http://127.0.0.1:5173",
+      merged.ALLOWED_ORIGIN || "",
 
     loginRateLimitMaxFailures: Number(
       merged.LOGIN_RATE_LIMIT_MAX_FAILURES || 5,

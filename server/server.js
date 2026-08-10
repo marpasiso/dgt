@@ -349,6 +349,10 @@ async function handleRequest(
       cookieHeader(
         result.token,
         result.maxAgeSeconds,
+        {
+          secure:
+            isSecureRequest(req),
+        },
       ),
     );
 
@@ -373,7 +377,10 @@ async function handleRequest(
 
     res.setHeader(
       "Set-Cookie",
-      clearCookieHeader(),
+      clearCookieHeader({
+        secure:
+          isSecureRequest(req),
+      }),
     );
 
     return sendJson(
@@ -1631,23 +1638,31 @@ function applyCors(
   res,
   cfg,
 ) {
-  const origin =
+  const originHeader =
     req.headers.origin;
 
   if (
-    origin &&
+    originHeader &&
     isAllowedOrigin(
-      origin,
+      originHeader,
       cfg.allowedOrigin,
     )
   ) {
     /*
-     * Nunca devolvemos o cabeçalho duplicado recebido.
-     * A resposta contém somente a origem configurada.
+     * O navegador precisa receber uma origem específica
+     * no Access-Control-Allow-Origin quando credentials=true.
+     *
+     * Portanto, validamos contra a lista configurada,
+     * mas devolvemos apenas a origem da requisição.
      */
+    const requestOrigin =
+      String(originHeader)
+        .split(",")[0]
+        .trim();
+
     res.setHeader(
       "Access-Control-Allow-Origin",
-      cfg.allowedOrigin,
+      requestOrigin,
     );
 
     res.setHeader(
@@ -1677,8 +1692,8 @@ function isAllowedOrigin(
   allowedOrigin,
 ) {
   /*
-   * Requisições sem Origin podem acontecer em chamadas
-   * internas, curl e navegação direta.
+   * Chamadas internas, curl e navegação direta
+   * podem chegar sem Origin.
    */
   if (!originHeader) {
     return true;
@@ -1689,31 +1704,55 @@ function isAllowedOrigin(
   }
 
   /*
-   * O OpenLiteSpeed está encaminhando:
-   *
-   * https://demodgt.saeso.app.br,
-   * https://demodgt.saeso.app.br
-   *
-   * Separa os valores e somente autoriza quando todos
-   * correspondem exatamente à origem configurada.
+   * Uma única variável de ambiente pode conter
+   * várias origens separadas por vírgula.
    */
-  const origins = String(
-    originHeader,
-  )
-    .split(",")
-    .map(
-      (origin) =>
-        origin.trim(),
-    )
-    .filter(Boolean);
+  const allowedOrigins =
+    String(allowedOrigin)
+      .split(",")
+      .map(
+        (origin) =>
+          origin.trim(),
+      )
+      .filter(Boolean);
+
+  /*
+   * OpenLiteSpeed pode encaminhar Origin duplicado.
+   * Por isso também normalizamos o header recebido.
+   */
+  const requestOrigins =
+    String(originHeader)
+      .split(",")
+      .map(
+        (origin) =>
+          origin.trim(),
+      )
+      .filter(Boolean);
 
   return (
-    origins.length > 0 &&
-    origins.every(
+    requestOrigins.length > 0 &&
+    requestOrigins.every(
       (origin) =>
-        origin ===
-        allowedOrigin,
+        allowedOrigins.includes(
+          origin,
+        ),
     )
+  );
+}
+
+function isSecureRequest(req) {
+  const forwardedProto =
+    req.headers["x-forwarded-proto"];
+  const origin =
+    req.headers.origin || "";
+
+  return Boolean(
+    req.socket.encrypted ||
+      String(forwardedProto)
+        .split(",")
+        .map((value) => value.trim())
+        .includes("https") ||
+      String(origin).startsWith("https://"),
   );
 }
 
